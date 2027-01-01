@@ -13,7 +13,7 @@ from app.api.deps import (
 )
 from app.core.errors import AppError
 from app.schemas.jobs import JobCreateRequest, JobListResponse, JobOut, JobStatus
-from app.services.audio import content_range, parse_range_header
+from app.services.audio import MIME_TYPES, content_range, parse_range_header
 from app.services.engine import EngineType
 from app.services.job_store import JobRecord, JobStore
 from app.state import AppState
@@ -119,6 +119,7 @@ def get_job_audio(
         raise AppError(404, "not_found", "Audio file missing")
     data = file_path.read_bytes()
     total = len(data)
+    media_type = MIME_TYPES.get(rec.format, "application/octet-stream")
     rng = parse_range_header(range_header, total)
     if rng:
         start, end = rng
@@ -126,14 +127,14 @@ def get_job_audio(
         return Response(
             content=chunk,
             status_code=206,
-            media_type="application/octet-stream",
+            media_type=media_type,
             headers={
                 "Content-Range": content_range(start, end, total),
                 "Accept-Ranges": "bytes",
                 "Content-Length": str(len(chunk)),
             },
         )
-    return Response(content=data, media_type="application/octet-stream", headers={"Accept-Ranges": "bytes"})
+    return Response(content=data, media_type=media_type, headers={"Accept-Ranges": "bytes"})
 
 
 @router.delete("/jobs/{job_id}", operation_id="deleteJob", status_code=204)

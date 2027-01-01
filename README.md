@@ -100,6 +100,35 @@ audio.stream_to_file("speech.mp3")
 
 Errors use RFC 9457 `application/problem+json` (OpenAI-shaped errors on `/v1/audio/speech`).
 
+## Web UI (`frontend/`)
+
+React studio for live synthesis, voice browsing, and long-form jobs. The dev server proxies `/api` to the FastAPI backend and injects your API key **on the server only** (never in the browser bundle).
+
+```powershell
+# Terminal 1 — API (see above)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+
+# Terminal 2 — UI
+cd frontend
+copy .env.example .env.local
+# Edit .env.local: set KOKORO_API_KEY to the raw key from generate_api_key.py
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173 . Bind the proxy to localhost; anyone who can reach your machine on that port could use your key.
+
+Frontend checks:
+
+```powershell
+cd frontend
+npm run typecheck
+npm run test
+npm run build
+```
+
+Regenerate OpenAPI types when the API is running: `npm run gen:api`
+
 ## Tests
 
 ```powershell
