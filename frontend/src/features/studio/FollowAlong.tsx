@@ -29,7 +29,7 @@ export function FollowAlong({
 }) {
   const active = activeWordIndex(words, currentTime)
   return (
-    <p className="flex flex-wrap gap-1 rounded-md border bg-muted/40 p-3 text-sm leading-relaxed">
+    <p className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-muted/50 p-4 text-sm leading-relaxed">
       {words.map((w, i) => (
         <button
           key={`${i}-${w.text}`}

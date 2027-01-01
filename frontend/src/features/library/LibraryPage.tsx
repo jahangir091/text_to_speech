@@ -1,19 +1,22 @@
-import { Download, Play, Trash2 } from 'lucide-react'
+import { Download, Library, Play, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import * as api from '@/api/client'
 import { toast } from 'sonner'
+import * as api from '@/api/client'
 import { jobAudioUrl } from '@/api/client'
 import { userMessage } from '@/api/errors'
 import { useDeleteJob, useJobs } from '@/api/queries'
 import type { JobOut, JobStatus } from '@/api/types'
 import { usePlayerStore } from '@/audio/playerStore'
 import { EmptyState } from '@/components/EmptyState'
+import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+
 function statusVariant(status: JobStatus): 'default' | 'secondary' | 'outline' {
   if (status === 'succeeded') return 'default'
   if (status === 'failed') return 'outline'
@@ -64,12 +67,14 @@ function JobRow({ job, onDelete }: { job: JobOut; onDelete: () => void }) {
   }
 
   return (
-    <li className="rounded-lg border p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-2">
-          <p className="line-clamp-2 text-sm">{job.text_preview}</p>
-          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-            <Badge variant={statusVariant(job.status)}>{job.status}</Badge>
+    <li className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-sm)] transition-shadow duration-200 hover:shadow-[var(--shadow-md)]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1 space-y-3">
+          <p className="line-clamp-3 text-sm leading-relaxed text-foreground">{job.text_preview}</p>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant={statusVariant(job.status)} className="capitalize">
+              {job.status}
+            </Badge>
             <Badge variant="outline">{job.voice}</Badge>
             <span className="tabular-nums">{job.speed}×</span>
             <span>{new Date(job.created_at).toLocaleString()}</span>
@@ -79,11 +84,11 @@ function JobRow({ job, onDelete }: { job: JobOut; onDelete: () => void }) {
           ) : null}
           {job.error ? <p className="text-xs text-destructive">{job.error}</p> : null}
           {job.format === 'pcm' && job.status === 'succeeded' ? (
-            <p className="text-xs text-muted-foreground">PCM — download only (browsers cannot play raw PCM).</p>
+            <p className="text-xs text-muted-foreground">PCM files are download-only in the browser.</p>
           ) : null}
         </div>
-        <div className="flex shrink-0 gap-1">
-          <Button type="button" size="icon" variant="outline" disabled={!canPlay} aria-label="Play" onClick={() => void play()}>
+        <div className="flex shrink-0 gap-2">
+          <Button type="button" size="icon" variant="primary" disabled={!canPlay} aria-label="Play job audio" onClick={() => void play()}>
             <Play className="h-4 w-4" />
           </Button>
           <Button
@@ -91,7 +96,7 @@ function JobRow({ job, onDelete }: { job: JobOut; onDelete: () => void }) {
             size="icon"
             variant="outline"
             disabled={job.status !== 'succeeded'}
-            aria-label="Download"
+            aria-label="Download job audio"
             onClick={() => void download()}
           >
             <Download className="h-4 w-4" />
@@ -102,10 +107,10 @@ function JobRow({ job, onDelete }: { job: JobOut; onDelete: () => void }) {
                 <Trash2 className="h-4 w-4" />
               </Button>
             </DialogTrigger>
-            <DialogContent>
-              <p className="text-sm">Delete this job and its audio?</p>
+            <DialogContent className="space-y-4">
+              <p className="text-sm leading-relaxed">Delete this job and its audio file? This cannot be undone.</p>
               <Button variant="destructive" onClick={onDelete}>
-                Delete
+                Delete job
               </Button>
             </DialogContent>
           </Dialog>
@@ -127,30 +132,46 @@ export function LibraryPage() {
   const jobs = [...(data?.jobs ?? []), ...extra.filter((e) => !(data?.jobs ?? []).some((j) => j.id === e.id))]
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Library</h1>
-      <p className="text-sm text-muted-foreground">
-        Long-form jobs are removed automatically after 24 hours (server default).
-      </p>
-      <div className="max-w-xs space-y-1">
-        <Label>Status</Label>
-        <Select value={status} onValueChange={(v) => setStatus(v as JobStatus | 'all')}>
-          <SelectTrigger />
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="queued">Queued</SelectItem>
-            <SelectItem value="running">Running</SelectItem>
-            <SelectItem value="succeeded">Succeeded</SelectItem>
-            <SelectItem value="failed">Failed</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Library"
+        description="Track long-form synthesis jobs. Finished audio is removed automatically after 24 hours on the server."
+      />
+
+      <Card>
+        <CardContent className="flex flex-wrap items-end gap-4 pt-6">
+          <div className="min-w-[200px] flex-1 space-y-2">
+            <Label>Status</Label>
+            <Select value={status} onValueChange={(v) => setStatus(v as JobStatus | 'all')}>
+              <SelectTrigger aria-label="Filter by job status">
+                <span className="capitalize">{status === 'all' ? 'All statuses' : status}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="queued">Queued</SelectItem>
+                <SelectItem value="running">Running</SelectItem>
+                <SelectItem value="succeeded">Succeeded</SelectItem>
+                <SelectItem value="failed">Failed</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading jobs…</p>
       ) : isError ? (
-        <EmptyState title="Could not load jobs" description="Check that the API is running and your proxy key is set." />
+        <EmptyState
+          icon={Library}
+          title="Could not load jobs"
+          description="Confirm the API is running on port 8000 and KOKORO_API_KEY is set in frontend/.env.local."
+        />
       ) : !jobs.length ? (
-        <EmptyState title="No jobs yet" description="Create a long-form job from Studio when your script exceeds 5,000 characters." />
+        <EmptyState
+          icon={Library}
+          title="No jobs yet"
+          description="When your script exceeds 5,000 characters in Studio, use Queue job to create a long-form synthesis job."
+        />
       ) : (
         <ul className="flex flex-col gap-3">
           {jobs.map((job) => (
@@ -170,8 +191,9 @@ export function LibraryPage() {
       {data?.next_cursor ? (
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={loadingMore}
+          className="self-center"
           onClick={() => {
             setLoadingMore(true)
             void api
@@ -183,7 +205,7 @@ export function LibraryPage() {
               .finally(() => setLoadingMore(false))
           }}
         >
-          Load more
+          {loadingMore ? 'Loading…' : 'Load more'}
         </Button>
       ) : null}
     </div>

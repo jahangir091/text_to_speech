@@ -80,8 +80,8 @@ export function VoiceList({
               aria-selected={active}
               onClick={() => (blendMode ? onBlendToggle?.(v) : onSelect?.(v))}
               className={cn(
-                'flex min-w-0 flex-1 items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors hover:bg-accent',
-                active && 'border-primary bg-accent',
+                'flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left text-sm transition-colors duration-200 hover:border-border hover:bg-accent/80',
+                active && 'border-primary/50 bg-accent shadow-sm',
               )}
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">

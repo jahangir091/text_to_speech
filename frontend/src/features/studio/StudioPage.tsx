@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { Loader2, Sparkles, Settings2 } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/api/client'
@@ -10,7 +10,9 @@ import { createPcmStreamPlayer, readStreamBody } from '@/audio/pcmStreamPlayer'
 import { usePlayerStore } from '@/audio/playerStore'
 import { buildWavFromPcm16, base64ToBlob, mimeForFormat } from '@/audio/wav'
 import { EmptyState } from '@/components/EmptyState'
+import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
@@ -37,12 +39,12 @@ export function StudioPage() {
   const setTake = usePlayerStore((s) => s.setTake)
   const currentTime = usePlayerStore((s) => s.currentTime)
   const currentTake = usePlayerStore((s) => s.currentTake)
+  const seekMain = usePlayerStore((s) => s.seekMain)
 
   const [generating, setGenerating] = useState(false)
   const [phonemes, setPhonemes] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const playerRef = useRef<Awaited<ReturnType<typeof createPcmStreamPlayer>> | null>(null)
-  const seekMain = usePlayerStore((s) => s.seekMain)
 
   const voice = draft.resolvedVoice()
   const primaryVoice = voice.split(',')[0]
@@ -120,9 +122,8 @@ export function StudioPage() {
       }
 
       const label = `${voiceMeta?.display_name ?? voice} — "${draft.text.slice(0, 40)}${draft.text.length > 40 ? '…' : ''}"`
-      const take = { id, label, voice, blobUrl, duration, words }
-      addTake(take)
-      setTake(take)
+      addTake({ id, label, voice, blobUrl, duration, words })
+      setTake({ id, label, voice, blobUrl, duration, words })
       toast.success('Speech ready')
     } catch (e) {
       if ((e as Error).name !== 'AbortError') toast.error(userMessage(e))
@@ -165,26 +166,30 @@ export function StudioPage() {
   }
 
   const settingsPanel = (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="space-y-2">
-        <Label>Voice</Label>
-        <VoiceList
-          voices={voiceData?.voices.filter((v) => v.language_code === voiceMeta?.language_code) ?? voiceData?.voices ?? []}
-          selected={voice}
-          blendMode={draft.blendMode}
-          blendSelected={draft.blendVoices}
-          onSelect={(v) => draft.setVoice(v.id)}
-          onBlendToggle={(v) => draft.toggleBlendVoice(v.id, v.language_code)}
-        />
-        <div className="flex items-center gap-2 pt-1">
+        <Label className="text-foreground">Voice</Label>
+        <div className="max-h-[min(280px,40vh)] overflow-y-auto rounded-lg border border-border pr-1">
+          <VoiceList
+            voices={voiceData?.voices.filter((v) => v.language_code === voiceMeta?.language_code) ?? voiceData?.voices ?? []}
+            selected={voice}
+            blendMode={draft.blendMode}
+            blendSelected={draft.blendVoices}
+            onSelect={(v) => draft.setVoice(v.id)}
+            onBlendToggle={(v) => draft.toggleBlendVoice(v.id, v.language_code)}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
+          <Label htmlFor="blend" className="font-normal">
+            Blend up to 4 voices
+          </Label>
           <Switch id="blend" checked={draft.blendMode} onCheckedChange={draft.setBlendMode} />
-          <Label htmlFor="blend">Blend up to 4 voices</Label>
         </div>
       </div>
-      <div className="space-y-2">
+      <div className="space-y-3">
         <div className="flex justify-between text-sm">
           <Label>Speed</Label>
-          <span className="tabular-nums text-muted-foreground">{draft.speed.toFixed(2)}×</span>
+          <span className="tabular-nums font-medium text-foreground">{draft.speed.toFixed(2)}×</span>
         </div>
         <Slider min={0.25} max={4} step={0.05} value={[draft.speed]} onValueChange={([v]) => draft.setSpeed(v)} />
         <div className="flex justify-between text-xs text-muted-foreground">
@@ -193,9 +198,9 @@ export function StudioPage() {
         </div>
       </div>
       <div className="space-y-2">
-        <Label>Download format</Label>
+        <Label>Export format</Label>
         <Select value={draft.format} onValueChange={(v) => draft.setFormat(v as AudioFormat)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Export format">
             <span className="capitalize">{draft.format}</span>
           </SelectTrigger>
           <SelectContent>
@@ -207,10 +212,10 @@ export function StudioPage() {
           </SelectContent>
         </Select>
       </div>
-      <div className="flex items-center justify-between gap-2 rounded-md border p-3">
-        <div>
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+        <div className="space-y-0.5">
           <Label htmlFor="follow">Follow along</Label>
-          <p className="text-xs text-muted-foreground">English only — waits for full audio</p>
+          <p className="text-xs text-muted-foreground">Word highlight · English only</p>
         </div>
         <Switch
           id="follow"
@@ -227,7 +232,7 @@ export function StudioPage() {
               <li key={t.id}>
                 <button
                   type="button"
-                  className="w-full truncate rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent"
+                  className="w-full cursor-pointer truncate rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-accent"
                   onClick={() => setTake(t)}
                 >
                   {t.label}
@@ -241,81 +246,126 @@ export function StudioPage() {
   )
 
   return (
-    <div className="flex flex-1 flex-col gap-4 lg:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold">Studio</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Studio"
+        description="Write your script, pick a voice, and generate speech with streaming playback."
+        actions={
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="outline" size="sm" className="lg:hidden">
+                <Settings2 className="h-4 w-4" aria-hidden />
                 Settings
               </Button>
             </SheetTrigger>
-            <SheetContent side="right">
-              <h2 className="mb-4 text-base font-semibold">Settings</h2>
+            <SheetContent side="right" className="overflow-y-auto">
+              <h2 className="mb-4 text-lg font-semibold">Voice & output</h2>
               {settingsPanel}
             </SheetContent>
           </Sheet>
-        </div>
-        <Textarea
-          value={draft.text}
-          onChange={(e) => draft.setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault()
-              if (!generating && ready !== false) void runGenerate()
-            }
-          }}
-          className="min-h-[220px] flex-1 resize-y text-base"
-          aria-label="Speech text"
-          maxLength={limit}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className={cn('text-xs tabular-nums', draft.text.length > SPEECH_MAX ? 'text-amber-600' : 'text-muted-foreground')}>
-            {draft.text.length.toLocaleString()} / {limit.toLocaleString()}
-            {longForm ? ' (long-form job)' : ''}
-          </p>
-          <div className="flex gap-2">
+        }
+      />
+
+      <div className="grid flex-1 gap-6 lg:grid-cols-[1fr_340px]">
+        <Card className="flex flex-col">
+          <CardHeader className="flex-row items-start justify-between space-y-0">
+            <div>
+              <CardTitle>Script</CardTitle>
+              <CardDescription>Paste or type up to {limit.toLocaleString()} characters. Ctrl+Enter to generate.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col gap-4">
+            <Textarea
+              value={draft.text}
+              onChange={(e) => draft.setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault()
+                  if (!generating && ready !== false) void runGenerate()
+                }
+              }}
+              className="min-h-[min(320px,50vh)] flex-1"
+              aria-label="Speech text"
+              placeholder="Start typing or paste your script here…"
+              maxLength={limit}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <p
+                className={cn(
+                  'text-sm tabular-nums',
+                  draft.text.length > SPEECH_MAX ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-muted-foreground',
+                )}
+              >
+                {draft.text.length.toLocaleString()} / {limit.toLocaleString()}
+                {longForm ? ' · long-form job' : ''}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {generating ? (
+                  <Button type="button" variant="destructive" onClick={stopGen}>
+                    Stop
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={ready === false}
+                    onClick={() => void runGenerate()}
+                    className="min-w-[8.5rem]"
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden />
+                    {longForm ? 'Queue job' : 'Generate'}
+                  </Button>
+                )}
+                <Button type="button" variant="secondary" disabled={generating} onClick={() => void downloadFormat(draft.format)}>
+                  Download
+                </Button>
+              </div>
+            </div>
+
             {generating ? (
-              <Button type="button" variant="destructive" onClick={stopGen}>
-                Stop
-              </Button>
-            ) : (
-              <Button type="button" disabled={ready === false} onClick={() => void runGenerate()}>
-                {longForm ? 'Create long-form job' : 'Generate'}
-              </Button>
-            )}
-            <Button type="button" variant="outline" disabled={generating} onClick={() => void downloadFormat(draft.format)}>
-              Download
-            </Button>
-          </div>
-        </div>
-        {currentTake?.words?.length ? (
-          <FollowAlong words={currentTake.words} currentTime={currentTime} onSeek={seekMain} />
-        ) : null}
-        <Tabs defaultValue="none">
-          <TabsList>
-            <TabsTrigger value="none">Text</TabsTrigger>
-            <TabsTrigger value="phonemes" onClick={() => void loadPhonemes()}>
-              Phonemes
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="phonemes">
-            {phonemes ? (
-              <pre className="max-h-48 overflow-auto rounded-md border bg-muted/30 p-3 text-xs">{phonemes}</pre>
-            ) : (
-              <EmptyState title="No phonemes yet" description="Open this tab to fetch phoneme markup for the current script." />
-            )}
-          </TabsContent>
-        </Tabs>
-        {generating ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Synthesizing…
-          </p>
-        ) : null}
+              <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Synthesizing audio…
+              </p>
+            ) : null}
+
+            {currentTake?.words?.length ? (
+              <div className="space-y-2">
+                <Label>Follow along</Label>
+                <FollowAlong words={currentTake.words} currentTime={currentTime} onSeek={seekMain} />
+              </div>
+            ) : null}
+
+            <Tabs defaultValue="script">
+              <TabsList className="w-full justify-start">
+                <TabsTrigger value="script">Script</TabsTrigger>
+                <TabsTrigger value="phonemes" onClick={() => void loadPhonemes()}>
+                  Phonemes
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="phonemes" className="mt-3">
+                {phonemes ? (
+                  <pre className="max-h-48 overflow-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed">
+                    {phonemes}
+                  </pre>
+                ) : (
+                  <EmptyState
+                    title="Phoneme preview"
+                    description="Open this tab to inspect how Kokoro segments your text."
+                  />
+                )}
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+
+        <Card className="hidden lg:block lg:sticky lg:top-20 lg:self-start">
+          <CardHeader>
+            <CardTitle>Voice & output</CardTitle>
+            <CardDescription>Preview voices and tune speed before you generate.</CardDescription>
+          </CardHeader>
+          <CardContent>{settingsPanel}</CardContent>
+        </Card>
       </div>
-      <aside className="hidden w-80 shrink-0 lg:block">{settingsPanel}</aside>
     </div>
   )
 }

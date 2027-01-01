@@ -13,3 +13,4 @@ frontend/dist/
 frontend/.env.local
 frontend/playwright-report/
 frontend/test-results/
+.tmp-ui-skill/
